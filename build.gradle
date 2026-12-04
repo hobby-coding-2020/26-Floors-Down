@@ -1,0 +1,21 @@
+allprojects {
+
+    ext {
+        appName = '26 Floors Down'
+        appPackageName = 'com.shadowpixeldungeon.game'
+
+        appVersionCode = 912
+        appVersionName = '1.0.0'
+
+        appJavaCompatibility = JavaVersion.VERSION_11
+
+        gdxVersion = '1.14.2'
+        gdxControllersVersion = '2.2.4'
+    }
+    version = appVersionName
+
+    repositories {
+        mavenCentral()
+    }
+
+}

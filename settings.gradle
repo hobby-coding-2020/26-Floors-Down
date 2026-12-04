@@ -1,0 +1,11 @@
+//core game code modules
+include ':SPD-classes'
+include ':core'
+
+//platform module for the Windows edition
+include ':desktop'
+
+//service modules (bundled, disabled at launch)
+include ':services'
+    include ':services:updates:githubUpdates'
+    include ':services:news:shatteredNews'

@@ -1,0 +1,18 @@
+*.apk
+*.class
+.gradle/
+build/
+local.properties
+*.jks
+*.keystore
+.env
+.env.*
+.idea/
+*.iml
+
+# Local GDK inputs, encryption keys and package outputs
+MicrosoftGame.local.json
+*.lekb
+*.ekb
+*.cekb
+*.msixvc

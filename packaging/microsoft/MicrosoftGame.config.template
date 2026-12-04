@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Game configVersion="1">
+  <Identity Name="" Publisher="" Version="" />
+  <StoreId />
+  <MSAAppId />
+  <TitleId />
+  <Resources>
+    <Resource Language="en-US" />
+    <Resource Language="ko-KR" />
+  </Resources>
+  <ExecutableList>
+    <Executable Name="26 Floors Down.exe" Id="Game" TargetDeviceFamily="PC" OverrideDisplayName="26 Floors Down" />
+  </ExecutableList>
+  <ShellVisuals DefaultDisplayName="" PublisherDisplayName="" Description="26 Floors Down"
+                StoreLogo="Assets\Logo100.png" Square150x150Logo="Assets\Logo150.png"
+                Square44x44Logo="Assets\Logo44.png" BackgroundColor="#000000"
+                SplashScreenImage="Assets\Splash.png" />
+  <DesktopRegistration>
+    <ProcessorArchitecture>x64</ProcessorArchitecture>
+    <!-- The bundled Java runtime's DLLs link against the Visual C++ runtime. -->
+    <DependencyList>
+      <KnownDependency Name="VC14" />
+    </DependencyList>
+  </DesktopRegistration>
+</Game>

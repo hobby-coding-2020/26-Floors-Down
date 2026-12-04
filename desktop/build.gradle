@@ -1,0 +1,251 @@
+plugins {
+    id 'org.beryx.runtime' version '2.0.1'
+}
+
+[compileJava, compileTestJava]*.options*.encoding = 'UTF-8'
+java.sourceCompatibility = java.targetCompatibility = appJavaCompatibility
+
+ext.appMainClass = "com.shatteredpixel.shatteredpixeldungeon.desktop.DesktopLauncher"
+application.mainClass = appMainClass
+processResources {
+    from(new File(project(':core').projectDir, "/src/main/assets")) {
+        exclude "music/*.m4a"
+    }
+    from new File(project(':desktop').projectDir,"/src/main/assets")
+}
+
+def osName = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+
+tasks.register('debug', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    ignoreExitValue = true
+
+    mainClass = appMainClass
+    systemProperty 'Specification-Title', appName
+    systemProperty 'Implementation-Title', appPackageName
+    systemProperty 'Specification-Version', appVersionName + "-INDEV"
+    systemProperty 'Implementation-Version', appVersionCode
+
+    if (osName.contains('mac')) {
+        jvmArgs '-XstartOnFirstThread'
+    }
+}
+
+tasks.register('isolatedTest', JavaExec) {
+    group = 'application'
+    description = 'Human-only isolated developer/test launch (requires -PisolatedTestParent)'
+    classpath = sourceSets.main.runtimeClasspath
+    ignoreExitValue = false
+
+    mainClass = "com.shatteredpixel.shatteredpixeldungeon.desktop.DesktopTestLauncher"
+    systemProperty 'Specification-Title', appName
+    systemProperty 'Implementation-Title', appPackageName
+    systemProperty 'Specification-Version', appVersionName + "-INDEV"
+    systemProperty 'Implementation-Version', appVersionCode
+
+    if (osName.contains('mac')) {
+        jvmArgs '-XstartOnFirstThread'
+    }
+
+    doFirst {
+        def parent = project.findProperty('isolatedTestParent')
+        if (parent == null || parent.toString().isEmpty()) {
+            throw new GradleException('Supply -PisolatedTestParent=/absolute/existing/directory')
+        }
+        setArgs([parent.toString()])
+
+		def runLocalGit = { List<String> arguments, String outputName ->
+			def outputDirectory = layout.buildDirectory
+					.dir('reports/isolated-test-checkout').get().asFile
+			outputDirectory.mkdirs()
+			def output = new File(outputDirectory, outputName + '.txt')
+			def command = ['git'] + arguments
+			def builder = new ProcessBuilder(command)
+			builder.directory(rootProject.projectDir)
+			builder.redirectErrorStream(true)
+			builder.redirectOutput(output)
+			builder.environment().put('GIT_TERMINAL_PROMPT', '0')
+			builder.environment().put('GIT_OPTIONAL_LOCKS', '0')
+			def process = builder.start()
+			if (!process.waitFor(5, java.util.concurrent.TimeUnit.SECONDS)) {
+				process.destroyForcibly()
+				process.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)
+				return [ok: false, output: output]
+			}
+			return [ok: process.exitValue() == 0, output: output]
+		}
+
+		def checkoutIdentity = 'unknown'
+		try {
+			def headResult = runLocalGit(['rev-parse', '--verify', 'HEAD'], 'git-head')
+			def statusResult = runLocalGit(
+					['status', '--porcelain=v1', '--untracked-files=normal'], 'git-status')
+			def head = headResult.output.exists()
+					? headResult.output.getText('UTF-8').trim()
+					: ''
+			if (headResult.ok && statusResult.ok && head ==~ /[0-9a-fA-F]{40}/) {
+				checkoutIdentity = head.toLowerCase(Locale.ROOT)
+						+ (statusResult.output.length() == 0 ? '+clean' : '+dirty')
+			}
+		} catch (Exception ignored) {
+			checkoutIdentity = 'unknown'
+		}
+		systemProperty 'shadowpd.isolatedTest.checkout', checkoutIdentity
+    }
+}
+
+tasks.register('isolatedAdsTest', JavaExec) {
+    group = 'application'
+    description = 'Human-only isolated rewarded-ad mock exercise (requires -PisolatedTestParent)'
+    classpath = sourceSets.test.runtimeClasspath
+    dependsOn testClasses
+    mainClass = 'com.shatteredpixel.shatteredpixeldungeon.desktop.DesktopAdsTestLauncher'
+    systemProperty 'Specification-Title', appName
+    systemProperty 'Implementation-Title', appPackageName
+    systemProperty 'Specification-Version', appVersionName + '-INDEV'
+    systemProperty 'Implementation-Version', appVersionCode
+    systemProperty 'shadowpd.adsTest.language', project.findProperty('isolatedAdsLanguage') ?: 'en'
+    if (osName.contains('mac')) jvmArgs '-XstartOnFirstThread'
+    doFirst {
+        def resume = project.findProperty('isolatedAdsResumeRoot')
+        def parent = project.findProperty('isolatedTestParent')
+        if (resume != null && parent != null) throw new GradleException('Choose fresh parent or explicit resume root')
+        if (resume != null) {
+            setArgs(['--resume', resume.toString()])
+            return
+        }
+        if (parent == null || parent.toString().isEmpty()) {
+            throw new GradleException('Supply -PisolatedTestParent=/absolute/existing/directory')
+        }
+        setArgs([parent.toString()])
+    }
+}
+
+tasks.register('isolatedScreenshot', JavaExec) {
+    group = 'application'
+    description = 'Human-only isolated title framebuffer capture (requires -PisolatedTestParent)'
+    classpath = sourceSets.test.runtimeClasspath
+    dependsOn testClasses
+    ignoreExitValue = false
+
+    mainClass = "com.shatteredpixel.shatteredpixeldungeon.desktop.IsolatedScreenshotSupervisor"
+    systemProperty 'shadowpd.test.runtimeClasspath', sourceSets.test.runtimeClasspath.asPath
+
+    doFirst {
+        def parent = project.findProperty('isolatedTestParent')
+        if (parent == null || parent.toString().isEmpty()) {
+            throw new GradleException('Supply -PisolatedTestParent=/absolute/existing/directory')
+        }
+        setArgs([
+                parent.toString(),
+                appName.toString(),
+                (appVersionName + "-INDEV").toString(),
+                appVersionCode.toString()
+        ])
+    }
+}
+
+tasks.register('release', Jar) {
+    //FIXME this is now needed as of gradle 7.0, due to our weird sourceSets setup. Should see if there's a better way to do this
+    setDuplicatesStrategy(DuplicatesStrategy.EXCLUDE)
+    from sourceSets.main.output
+    dependsOn configurations.runtimeClasspath
+    from { configurations.runtimeClasspath.findAll { it.name.endsWith('jar') }.collect { zipTree(it) } }
+
+    manifest {
+        attributes 'Main-Class': appMainClass
+        attributes 'Specification-Title': appName
+        attributes 'Implementation-Title': appPackageName
+        attributes 'Specification-Version': appVersionName
+        attributes 'Implementation-Version': appVersionCode
+    }
+}
+installDist.dependsOn release
+startScripts.dependsOn release
+jpackageImage.dependsOn release
+
+runtime {
+    modules = ['java.base',
+               'java.desktop',
+               'jdk.unsupported',
+               'jdk.crypto.cryptoki',
+               'jdk.management']
+    options = ['--strip-debug',
+               '--compress', '2',
+               '--no-header-files',
+               '--no-man-pages',
+               '--strip-native-commands',
+               '--vm', 'server']
+
+    jpackage {
+        mainClass = appMainClass
+        appVersion = (appVersionName =~ /\d+\.\d+\.\d+/)[0]
+        imageName = appName
+    }
+
+    def isMac = osName.contains('mac')
+    def isWindows = osName.contains('windows')
+    if (isMac || isWindows || osName.contains('linux')) {
+        def platform = isMac ? 'mac' : (isWindows ? 'windows' : 'linux')
+        def architecture = isMac && System.getProperty('os.arch') in ['aarch64', 'arm64'] ? 'aarch64' : 'x64'
+        def temurin = '17.0.20.1+1'
+        def archive = "OpenJDK17U-jdk_${architecture}_${platform}_hotspot_${temurin.replace('+', '_')}"
+        def url = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-${temurin.replace('+', '%2B')}/${archive}"
+        def cacheDir = layout.buildDirectory.dir("jdks/${platform}-${architecture}/${temurin}").get().asFile
+        def homeInArchive = "jdk-${temurin}" + (isMac ? '/Contents/Home' : '')
+        def packagingJdk = new File(cacheDir, homeInArchive)
+
+        targetPlatform(isWindows ? 'win' : platform) {
+            jdkHome = jdkDownload(url + (isWindows ? '.zip' : '.tar.gz')) {
+                downloadDir = cacheDir.absolutePath
+            }
+        }
+        javaHome = packagingJdk.absolutePath
+        jpackage {
+            jpackageHome = packagingJdk
+            def icon = isMac ? 'mac.icns' : (isWindows ? 'windows.ico' : 'icon_256.png')
+            imageOptions = ['--icon', file("./src/main/assets/icons/$icon"),
+                            '--java-options', '-XX:+IgnoreUnrecognizedVMOptions']
+            if (isMac) {
+                imageOptions += ['--java-options', '-XstartOnFirstThread',
+                                 '--mac-package-identifier', appPackageName + '.apple']
+            }
+        }
+    }
+
+}
+
+dependencies {
+    implementation project(':core')
+
+    implementation "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+    implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
+    implementation "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+    implementation "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-desktop"
+    implementation "com.badlogicgames.gdx-controllers:gdx-controllers-desktop:$gdxControllersVersion"
+
+    //we use LWJGL tinyFD directly to display crash messages
+    implementation "org.lwjgl:lwjgl-tinyfd:3.3.3"
+    implementation "org.lwjgl:lwjgl-tinyfd:3.3.3:natives-windows"
+    implementation "org.lwjgl:lwjgl-tinyfd:3.3.3:natives-macos"
+    implementation "org.lwjgl:lwjgl-tinyfd:3.3.3:natives-macos-arm64"
+    implementation "org.lwjgl:lwjgl-tinyfd:3.3.3:natives-linux"
+    implementation "org.lwjgl:lwjgl-tinyfd:3.3.3:natives-linux-arm64"
+
+    implementation project(':services:updates:githubUpdates')
+    implementation project(':services:news:shatteredNews')
+    // Use the public-domain JSON-java release for the GPL distribution, as the ONE store edition does.
+    implementation 'org.json:json:20260719'
+
+    testImplementation 'junit:junit:4.13.2'
+}
+
+tasks.withType(Test).configureEach {
+    systemProperty 'Specification-Title', appName
+    systemProperty 'Implementation-Title', appPackageName
+    systemProperty 'Specification-Version', appVersionName
+    systemProperty 'Implementation-Version', appVersionCode
+    systemProperty 'shadowpd.test.runtimeClasspath', sourceSets.test.runtimeClasspath.asPath
+    systemProperty 'shadowpd.test.isolatedScenarioReportRoot',
+            layout.buildDirectory.dir('reports/isolated-scenarios').get().asFile.absolutePath
+}
