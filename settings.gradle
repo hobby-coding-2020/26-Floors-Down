@@ -1,0 +1,9 @@
+//core game code modules
+include ':SPD-classes'
+include ':core'
+
+//platform module for the Apps in Toss edition
+include ':web'
+
+//service interfaces used by the game
+include ':services'

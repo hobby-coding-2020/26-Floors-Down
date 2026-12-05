@@ -1,0 +1,38 @@
+<!doctype html>
+<html><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:,">
+<title>26 Floors Down</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: black; color: white; }
+  #canvas { display: block; touch-action: none; }
+  [hidden], #canvas[hidden], #status[hidden], #meter[hidden], #lines[hidden], #line[hidden] { display: none; }
+  #status { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 1rem;
+    padding: 0 8vw; background: black; text-align: center; font: 16px/1.55 system-ui; }
+  #line, #lines { max-width: 34em; margin: 0; word-break: keep-all; overflow-wrap: anywhere; }
+  #lines { display: grid; }
+  #lines > p { grid-area: 1 / 1; margin: 0; }
+  #meter { display: grid; justify-items: center; gap: .6rem; }
+  /* Only transforms and opacity animate, so the browser keeps them moving while scripts run. */
+  #bar { position: relative; overflow: hidden; width: min(12rem, 70vw); height: .5rem; border-radius: .25rem;
+    background: #87e5de; }
+  #ribs { position: absolute; inset: 0 -1rem 0 0; animation: ribs .8s linear infinite;
+    background: linear-gradient(45deg, #ffffff66 25%, transparent 25% 50%, #ffffff66 50% 75%, transparent 75%) 0 0 / 1rem 1rem; }
+  @keyframes ribs { to { transform: translateX(-1rem); } }
+  #cover { position: absolute; inset: 0; background: #213130; }
+  #note { font-size: .8rem; color: #b8cbc9; }
+  @media (prefers-reduced-motion: reduce) { #ribs { animation: none; } }
+</style>
+<!-- startup scripts -->
+</head><body>
+<canvas id="canvas" aria-label="26 Floors Down"></canvas>
+<div id="status"><div id="lines" aria-hidden="true"></div><p id="line" role="status" hidden></p>
+<div id="meter"><div id="bar" role="progressbar"><div id="ribs"></div><div id="cover"></div></div><span id="note" hidden></span></div></div>
+<script>/* inline-loader */
+window.gameLoading.pack = fetch('./startup.bin');
+window.gameLoading.pack.catch(window.gameLoading.failed);
+</script>
+<script defer src="./host.js" onerror="window.gameLoading.failed(new Error('Could not load host'))"></script>
+</body></html>

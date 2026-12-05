@@ -1,0 +1,7 @@
+# Regenerable listening copies; installed and archived encodings are tracked separately.
+/ogg/
+/mp3/
+/shadow-overture.ogg
+/shadow-overture.mp3
+/Shadow Pixel Dungeon.m3u8
+/score/__pycache__/

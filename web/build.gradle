@@ -1,0 +1,28 @@
+plugins { id 'java-library' }
+
+java.sourceCompatibility = java.targetCompatibility = appJavaCompatibility
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+def backendVersion = '1.5.5'
+dependencies {
+    implementation project(':core')
+    // Public-domain JSON-java for the GPL web distribution.
+    implementation 'org.json:json:20260719'
+    implementation "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+    implementation "com.github.xpenatan.gdx-teavm:backend-web:$backendVersion"
+    implementation "com.github.xpenatan.gdx-teavm:gdx-freetype-teavm:$backendVersion"
+    implementation "com.github.xpenatan.gdx-teavm:gdx-controllers-teavm:$backendVersion"
+}
+
+tasks.register('webBuild', JavaExec) {
+    dependsOn classes
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.shatteredpixel.shatteredpixeldungeon.web.BuildWeb'
+    args appVersionName, appVersionCode.toString()
+    inputs.property("versionName", appVersionName)
+    inputs.property("versionCode", appVersionCode)
+    workingDir = rootDir
+    maxHeapSize = '4g'
+    inputs.files(sourceSets.main.runtimeClasspath, project(':core').file('src/main/assets'), rootProject.file('desktop/src/main/assets/fonts'))
+    outputs.dir(layout.buildDirectory.dir('dist'))
+}
